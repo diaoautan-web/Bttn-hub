@@ -1,0 +1,1885 @@
+-- BTTNB-CRAZYOO | Always-On Anti-Drop Brainrot + Anti-Killed + Spam Best Duels + Ultra-Fast Steal
+-- Zero BodyMovers + Clean Prompt Hold + Theme Picker + 6 Ordered Side Buttons + GUEST Tag + Live Speed & User
+
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+local SoundService = game:GetService("SoundService")
+local ProximityPromptService = game:GetService("ProximityPromptService")
+local HttpService = game:GetService("HttpService")
+local CoreGui = game:GetService("CoreGui")
+local Workspace = game:GetService("Workspace")
+
+local LocalPlayer = Players.LocalPlayer
+while not LocalPlayer do
+	task.wait(0.05)
+	LocalPlayer = Players.LocalPlayer
+end
+
+local IS_MOBILE = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
+
+local function resolveUiParent()
+	local pg = LocalPlayer:FindFirstChildOfClass("PlayerGui") or LocalPlayer:FindFirstChild("PlayerGui")
+	if pg then
+		return pg
+	end
+	if typeof(gethui) == "function" then
+		local ok, hui = pcall(gethui)
+		if ok and hui then
+			return hui
+		end
+	end
+	local okCore, core = pcall(function()
+		return CoreGui
+	end)
+	if okCore and core then
+		return core
+	end
+	return LocalPlayer
+end
+
+local UiParent = resolveUiParent()
+
+pcall(function()
+	for _, container in ipairs({ UiParent, LocalPlayer:FindFirstChildOfClass("PlayerGui"), CoreGui }) do
+		if container then
+			for _, name in ipairs({ "BttnbCrazyooFullRed", "BttnbCrazyooV2Hub", "BttnbCrazyooFancyHub", "BttnbCrazyooStealthHub" }) do
+				local old = container:FindFirstChild(name)
+				if old then
+					old:Destroy()
+				end
+			end
+		end
+	end
+end)
+
+--// THEMES
+local Themes = {
+	Crimson = {
+		Bg = Color3.fromRGB(11, 10, 14),
+		Card = Color3.fromRGB(22, 18, 24),
+		Header = Color3.fromRGB(40, 11, 18),
+		Accent = Color3.fromRGB(220, 26, 48),
+		AccentDark = Color3.fromRGB(115, 18, 30),
+		Glow = Color3.fromRGB(255, 84, 104),
+		Text = Color3.fromRGB(252, 246, 248),
+		Muted = Color3.fromRGB(182, 160, 168),
+	},
+	["Neon Red"] = {
+		Bg = Color3.fromRGB(9, 8, 12),
+		Card = Color3.fromRGB(25, 14, 20),
+		Header = Color3.fromRGB(54, 8, 20),
+		Accent = Color3.fromRGB(255, 22, 68),
+		AccentDark = Color3.fromRGB(138, 12, 38),
+		Glow = Color3.fromRGB(255, 110, 140),
+		Text = Color3.fromRGB(255, 245, 248),
+		Muted = Color3.fromRGB(190, 154, 166),
+	},
+	Galaxy = {
+		Bg = Color3.fromRGB(10, 9, 20),
+		Card = Color3.fromRGB(20, 17, 38),
+		Header = Color3.fromRGB(34, 20, 66),
+		Accent = Color3.fromRGB(138, 72, 255),
+		AccentDark = Color3.fromRGB(68, 36, 142),
+		Glow = Color3.fromRGB(186, 142, 255),
+		Text = Color3.fromRGB(246, 243, 255),
+		Muted = Color3.fromRGB(168, 158, 204),
+	},
+	Emerald = {
+		Bg = Color3.fromRGB(8, 14, 12),
+		Card = Color3.fromRGB(15, 27, 23),
+		Header = Color3.fromRGB(14, 48, 36),
+		Accent = Color3.fromRGB(24, 214, 132),
+		AccentDark = Color3.fromRGB(14, 108, 68),
+		Glow = Color3.fromRGB(106, 255, 184),
+		Text = Color3.fromRGB(244, 255, 250),
+		Muted = Color3.fromRGB(154, 192, 176),
+	},
+	Halloween = {
+		Bg = Color3.fromRGB(14, 10, 9),
+		Card = Color3.fromRGB(28, 18, 14),
+		Header = Color3.fromRGB(56, 24, 10),
+		Accent = Color3.fromRGB(245, 118, 24),
+		AccentDark = Color3.fromRGB(124, 54, 12),
+		Glow = Color3.fromRGB(255, 168, 76),
+		Text = Color3.fromRGB(255, 248, 242),
+		Muted = Color3.fromRGB(198, 168, 150),
+	},
+}
+
+local ThemeOrder = { "Crimson", "Neon Red", "Galaxy", "Emerald", "Halloween" }
+
+local DefaultState = {
+	NormalSpeed = 30,
+	CarrySpeed = 26,
+	AutoCarrySpeed = true,
+	CarrySpdBtn = false,
+	LaggerMode = false,
+	LaggerSpeed = 16,
+	LaggerCarry = false,
+	LaggerCarrySpeed = 18,
+	Duel2sGuard = true,
+	DuelEscapeSpeed = 40,
+	AntiDropBrainrot = true, -- Always on by design
+	AntiKilled = true,
+	SpamBestDuels = false,
+	InfJumpBypass = false,
+	AntiRagdoll = true,
+	StealthAntiKick = true,
+	NoWalkAnim = false,
+	AutoStealHold = false,
+	EspAll = false,
+	BatAimbot = false,
+	AimbotSpeed = 48,
+	AimbotRange = 130,
+	AxeMod = true,
+	GuiTheme = "Crimson",
+	LockUi = false,
+	Open = true,
+	Tab = "MAIN",
+}
+
+local State = {}
+for k, v in pairs(DefaultState) do
+	State[k] = v
+end
+State.AntiDropBrainrot = true
+
+local CONFIG_FILE = "bttnb_crazyoo_config.json"
+local memoryConfig = nil
+
+local function buildSavableTable()
+	local out = {}
+	for k in pairs(DefaultState) do
+		if k ~= "Open" and k ~= "Tab" and k ~= "AntiDropBrainrot" then
+			out[k] = State[k]
+		end
+	end
+	return out
+end
+
+local function saveSettings()
+	local payload = buildSavableTable()
+	memoryConfig = {}
+	for k, v in pairs(payload) do
+		memoryConfig[k] = v
+	end
+
+	if typeof(writefile) == "function" then
+		local okEncode, encoded = pcall(function()
+			return HttpService:JSONEncode(payload)
+		end)
+		if okEncode and encoded then
+			local okWrite = pcall(writefile, CONFIG_FILE, encoded)
+			if okWrite then
+				return true, "SAVED FILE"
+			end
+		end
+	end
+	return true, "SAVED (MEM)"
+end
+
+local function applyConfigTable(tbl)
+	if type(tbl) ~= "table" then return false end
+	for k, defVal in pairs(DefaultState) do
+		if k ~= "Open" and k ~= "Tab" and k ~= "AntiDropBrainrot" and tbl[k] ~= nil then
+			local expectedType = type(defVal)
+			if type(tbl[k]) == expectedType then
+				State[k] = tbl[k]
+			end
+		end
+	end
+	State.AntiDropBrainrot = true
+	return true
+end
+
+local function loadSettings()
+	if typeof(isfile) == "function" and typeof(readfile) == "function" then
+		local exists = false
+		pcall(function()
+			exists = isfile(CONFIG_FILE)
+		end)
+		if exists then
+			local okRead, raw = pcall(readfile, CONFIG_FILE)
+			if okRead and type(raw) == "string" and raw ~= "" then
+				local okDecode, decoded = pcall(function()
+					return HttpService:JSONDecode(raw)
+				end)
+				if okDecode and applyConfigTable(decoded) then
+					return true, "LOADED FILE"
+				end
+			end
+		end
+	elseif typeof(readfile) == "function" then
+		local okRead, raw = pcall(readfile, CONFIG_FILE)
+		if okRead and type(raw) == "string" and raw ~= "" then
+			local okDecode, decoded = pcall(function()
+				return HttpService:JSONDecode(raw)
+			end)
+			if okDecode and applyConfigTable(decoded) then
+				return true, "LOADED FILE"
+			end
+		end
+	end
+
+	if type(memoryConfig) == "table" and applyConfigTable(memoryConfig) then
+		return true, "LOADED (MEM)"
+	end
+	return false, "NO SAVES"
+end
+
+local function resetSettings()
+	for k, v in pairs(DefaultState) do
+		State[k] = v
+	end
+	State.AntiDropBrainrot = true
+	return true, "RESET DONE"
+end
+
+local espEntries = {}
+local activeAxeModels = {}
+local hiddenBatParts = {}
+local heldPrompts = {}
+local protectedTools = {}
+local guestTagGui = nil
+local lastEquipTick = 0
+local lastStrikeTick = 0
+local lastJumpTick = 0
+local lastEspTick = 0
+local lastGuardTick = 0
+local lastHudTick = 0
+local lastStealTick = 0
+local lastMoveToTick = 0
+local lastAxeAudioTick = 0
+local lastDuelScanTick = 0
+local lastHealth = nil
+local lowHpAlertUntil = 0
+local duelTimerHitTwo = false
+
+local function getTheme()
+	return Themes[State.GuiTheme] or Themes.Crimson
+end
+
+local function getChar()
+	return LocalPlayer.Character
+end
+
+local function getRoot()
+	local char = getChar()
+	if not char then return nil end
+	return char:FindFirstChild("HumanoidRootPart") or char:FindFirstChildWhichIsA("BasePart")
+end
+
+local function getHum()
+	local char = getChar()
+	if not char then return nil end
+	return char:FindFirstChildOfClass("Humanoid")
+end
+
+local function isWeaponOrUtilityTool(tool)
+	if not tool or not tool:IsA("Tool") then return false end
+	local n = tool.Name:lower()
+	if n:find("bat") or n:find("club") or n:find("mallet") or n:find("hammer") or n:find("axe") or n:find("medusa") or n:find("slap") then
+		return true
+	end
+	return false
+end
+
+local function isBatTool(tool)
+	if not tool or not tool:IsA("Tool") then return false end
+	local n = tool.Name:lower()
+	if n:find("bat") or n:find("club") or n:find("mallet") or n:find("hammer") or n:find("axe") then
+		return true
+	end
+	if tool:FindFirstChild("Handle") or tool:FindFirstChildWhichIsA("BasePart") then
+		return true
+	end
+	return false
+end
+
+local function ensureBatEquipped()
+	if os.clock() - lastEquipTick < 0.16 then return nil end
+	local char = getChar()
+	local hum = getHum()
+	if not char or not hum or hum.Health <= 0 then return nil end
+
+	for _, obj in ipairs(char:GetChildren()) do
+		if isBatTool(obj) then
+			return obj
+		end
+	end
+
+	local bp = LocalPlayer:FindFirstChildOfClass("Backpack")
+	if not bp then return nil end
+
+	local targetTool = nil
+	for _, obj in ipairs(bp:GetChildren()) do
+		if obj:IsA("Tool") then
+			local low = obj.Name:lower()
+			if low:find("bat") or low:find("club") or low:find("mallet") or low:find("hammer") then
+				targetTool = obj
+				break
+			elseif not targetTool then
+				targetTool = obj
+			end
+		end
+	end
+
+	if targetTool then
+		lastEquipTick = os.clock()
+		pcall(function()
+			hum:EquipTool(targetTool)
+		end)
+		return targetTool
+	end
+
+	return nil
+end
+
+local function isCarryingBrainrot()
+	local char = getChar()
+	if not char then return false end
+
+	for _, obj in ipairs(char:GetChildren()) do
+		if obj:IsA("Tool") and not isWeaponOrUtilityTool(obj) then
+			return true
+		end
+	end
+
+	for attrName, v in pairs(char:GetAttributes()) do
+		local lowAttr = tostring(attrName):lower()
+		if type(v) == "boolean" and v == true and (lowAttr:find("carry") or lowAttr:find("steal") or lowAttr:find("brainrot") or lowAttr:find("holding")) then
+			return true
+		elseif type(v) == "string" and v ~= "" and (lowAttr:find("carry") or lowAttr:find("brainrot")) then
+			return true
+		end
+	end
+
+	return false
+end
+
+--// ANTI-DROP BRAINROT (ALWAYS ON)
+local function trackBrainrotTool(tool)
+	if not tool or not tool:IsA("Tool") then return end
+	if isWeaponOrUtilityTool(tool) then return end
+	pcall(function()
+		tool.CanBeDropped = false
+	end)
+	protectedTools[tool] = true
+end
+
+local function enforceAntiDropBrainrot()
+	State.AntiDropBrainrot = true
+	local char = getChar()
+	local hum = getHum()
+	local bp = LocalPlayer:FindFirstChildOfClass("Backpack")
+
+	if char then
+		for _, child in ipairs(char:GetChildren()) do
+			if child:IsA("Tool") and not isWeaponOrUtilityTool(child) then
+				trackBrainrotTool(child)
+			end
+		end
+	end
+	if bp then
+		for _, child in ipairs(bp:GetChildren()) do
+			if child:IsA("Tool") and not isWeaponOrUtilityTool(child) then
+				trackBrainrotTool(child)
+			end
+		end
+	end
+
+	for tool in pairs(protectedTools) do
+		if not tool or not tool.Parent then
+			protectedTools[tool] = nil
+		else
+			pcall(function()
+				tool.CanBeDropped = false
+			end)
+			if hum and hum.Health > 0 and char and tool.Parent == bp and not State.BatAimbot and not State.SpamBestDuels then
+				pcall(function()
+					hum:EquipTool(tool)
+				end)
+			end
+		end
+	end
+end
+
+--// DUEL 2-SECOND TIMER DETECTION
+local function textHasTwoSeconds(txt)
+	if type(txt) ~= "string" then return false end
+	local clean = txt:lower():gsub("%s+", " ")
+	if clean:match("^%s*0?2%s*$") then
+		return true
+	end
+	if clean:match(":0?2%.?%d*$") then
+		return true
+	end
+	if clean:match("[^%d%.]2%.?[0-4]?%s*s") or clean:match("^2%.?[0-4]?%s*s") then
+		return true
+	end
+	if (clean:find("duel") or clean:find("round") or clean:find("timer") or clean:find("fight") or clean:find("start"))
+		and clean:match("[^%d]2[^%d]") then
+		return true
+	end
+	return false
+end
+
+local function scanDuelTimerAtTwo()
+	if not State.Duel2sGuard then
+		duelTimerHitTwo = false
+		return false
+	end
+
+	if os.clock() - lastDuelScanTick < 0.08 then
+		return duelTimerHitTwo
+	end
+	lastDuelScanTick = os.clock()
+
+	local foundTwo = false
+
+	for _, holder in ipairs({ Workspace, LocalPlayer, getChar() }) do
+		if holder then
+			for attrName, val in pairs(holder:GetAttributes()) do
+				local low = tostring(attrName):lower()
+				if low:find("duel") or low:find("timer") or low:find("countdown") or low:find("round") or low:find("time") then
+					if type(val) == "number" and val > 0 and val <= 2.4 then
+						foundTwo = true
+						break
+					elseif type(val) == "string" and textHasTwoSeconds(val) then
+						foundTwo = true
+						break
+					end
+				end
+			end
+		end
+		if foundTwo then break end
+	end
+
+	if not foundTwo then
+		local pg = LocalPlayer:FindFirstChildOfClass("PlayerGui")
+		if pg then
+			for _, desc in ipairs(pg:GetDescendants()) do
+				if (desc:IsA("TextLabel") or desc:IsA("TextButton")) and desc.Visible then
+					local n = desc.Name:lower()
+					if n:find("timer") or n:find("duel") or n:find("count") or n:find("clock") or n:find("round") or n:find("time") or textHasTwoSeconds(desc.Text) then
+						if textHasTwoSeconds(desc.Text) then
+							foundTwo = true
+							break
+						end
+					end
+				end
+			end
+		end
+	end
+
+	duelTimerHitTwo = foundTwo
+	return foundTwo
+end
+
+--// ULTRA-FAST AUTO STEAL (HOLD MODE — NO PROPERTY TAMPERING)
+local function getPromptWorldPos(prompt)
+	if not prompt or not prompt.Parent then return nil end
+	local parent = prompt.Parent
+	if parent:IsA("BasePart") then
+		return parent.Position
+	elseif parent:IsA("Attachment") then
+		return parent.WorldPosition
+	elseif parent:IsA("Model") then
+		local primary = parent.PrimaryPart or parent:FindFirstChildWhichIsA("BasePart")
+		return primary and primary.Position or nil
+	end
+	return nil
+end
+
+local function releasePromptHold(prompt)
+	if not prompt then return end
+	pcall(function()
+		prompt:InputHoldEnd()
+	end)
+	heldPrompts[prompt] = nil
+end
+
+local function releaseAllHeldPrompts()
+	for prompt in pairs(heldPrompts) do
+		releasePromptHold(prompt)
+	end
+end
+
+local function startHoldingPromptFast(prompt)
+	if not prompt or not prompt.Parent or not prompt.Enabled then return end
+	local root = getRoot()
+	if not root then return end
+	local pos = getPromptWorldPos(prompt)
+	if not pos then return end
+	if (pos - root.Position).Magnitude <= (prompt.MaxActivationDistance + 3.0) then
+		pcall(function()
+			prompt:InputHoldBegin()
+		end)
+		heldPrompts[prompt] = os.clock()
+	end
+end
+
+ProximityPromptService.PromptShown:Connect(function(prompt)
+	if State.AutoStealHold then
+		startHoldingPromptFast(prompt)
+	end
+end)
+
+local function runAutoStealHoldStep()
+	if not State.AutoStealHold then
+		releaseAllHeldPrompts()
+		return
+	end
+
+	if os.clock() - lastStealTick < 0.012 then return end
+	lastStealTick = os.clock()
+
+	local root = getRoot()
+	if not root then
+		releaseAllHeldPrompts()
+		return
+	end
+
+	local now = os.clock()
+	local activeNow = {}
+	for _, desc in ipairs(Workspace:GetDescendants()) do
+		if desc:IsA("ProximityPrompt") and desc.Enabled then
+			local pos = getPromptWorldPos(desc)
+			if pos then
+				local dist = (pos - root.Position).Magnitude
+				if dist <= (desc.MaxActivationDistance + 3.0) then
+					activeNow[desc] = true
+					local lastBegin = heldPrompts[desc]
+					if not lastBegin or (now - lastBegin) >= 0.2 then
+						pcall(function()
+							desc:InputHoldBegin()
+						end)
+						heldPrompts[desc] = now
+					end
+				end
+			end
+		end
+	end
+
+	for prompt in pairs(heldPrompts) do
+		if not activeNow[prompt] or not prompt.Parent or not prompt.Enabled then
+			releasePromptHold(prompt)
+		end
+	end
+end
+
+--// GUEST OVERHEAD TAG
+local function refreshGuestTag()
+	local t = getTheme()
+	local char = getChar()
+	if not char or not char.Parent then return end
+	local anchor = char:FindFirstChild("Head") or char:FindFirstChild("HumanoidRootPart") or char:FindFirstChildWhichIsA("BasePart")
+	if not anchor then return end
+
+	if guestTagGui and guestTagGui.Parent then
+		if guestTagGui.Adornee ~= anchor then
+			guestTagGui.Adornee = anchor
+		end
+		local lbl = guestTagGui:FindFirstChild("GuestLabel")
+		if lbl and lbl:IsA("TextLabel") then
+			lbl.TextColor3 = t.Glow
+		end
+		return
+	end
+
+	local bb = Instance.new("BillboardGui")
+	bb.Name = "BttnbGuestOverhead"
+	bb.Adornee = anchor
+	bb.Size = UDim2.new(0, 92, 0, 22)
+	bb.StudsOffset = Vector3.new(0, 2.7, 0)
+	bb.AlwaysOnTop = true
+	bb.Parent = anchor
+
+	local lbl = Instance.new("TextLabel")
+	lbl.Name = "GuestLabel"
+	lbl.Size = UDim2.new(1, 0, 1, 0)
+	lbl.BackgroundColor3 = Color3.fromRGB(12, 10, 15)
+	lbl.BackgroundTransparency = 0.25
+	lbl.BorderSizePixel = 0
+	lbl.Font = Enum.Font.GothamBlack
+	lbl.TextSize = 10
+	lbl.TextColor3 = t.Glow
+	lbl.Text = "GUEST"
+	lbl.Parent = bb
+	Instance.new("UICorner", lbl).CornerRadius = UDim.new(0, 6)
+
+	guestTagGui = bb
+end
+
+--// SOUND ENGINE
+local SfxFolder = Instance.new("Folder")
+SfxFolder.Name = "BttnbStealthSfx"
+pcall(function()
+	SfxFolder.Parent = SoundService
+end)
+
+local function makeSfx(id, vol, pitch)
+	local s = Instance.new("Sound")
+	s.SoundId = id
+	s.Volume = vol or 0.9
+	s.PlaybackSpeed = pitch or 1
+	s.Parent = SfxFolder
+	return s
+end
+
+local AxeSwingSfx = makeSfx("rbxassetid://12222208", 0.9, 0.58)
+local AxeChopSfx = makeSfx("rbxassetid://461532683", 1.0, 0.72)
+local UiTapSfx = makeSfx("rbxassetid://6895079853", 0.5, 1.1)
+
+local function playSfx(kind)
+	if kind == "ui" then
+		pcall(function()
+			UiTapSfx.TimePosition = 0
+			UiTapSfx:Play()
+		end)
+		return
+	end
+	if not State.AxeMod then return end
+	if os.clock() - lastAxeAudioTick < 0.085 then return end
+	lastAxeAudioTick = os.clock()
+	pcall(function()
+		if kind == "chop" then
+			AxeChopSfx.PlaybackSpeed = 0.68 + (math.random(-5, 5) * 0.01)
+			AxeChopSfx.TimePosition = 0
+			AxeChopSfx:Play()
+		elseif kind == "swing" then
+			AxeSwingSfx.PlaybackSpeed = 0.56 + (math.random(-4, 4) * 0.01)
+			AxeSwingSfx.TimePosition = 0
+			AxeSwingSfx:Play()
+		end
+	end)
+end
+
+--// AXE VISUALS
+local function clearAxeVisuals()
+	for model in pairs(activeAxeModels) do
+		if model and model.Parent then
+			pcall(function() model:Destroy() end)
+		end
+		activeAxeModels[model] = nil
+	end
+	for part, origTrans in pairs(hiddenBatParts) do
+		if part and part.Parent then
+			pcall(function() part.LocalTransparencyModifier = origTrans end)
+		end
+		hiddenBatParts[part] = nil
+	end
+end
+
+local function attachBigAxeToTool(tool)
+	if not tool or not tool:IsA("Tool") then return end
+	if tool:FindFirstChild("BttnbBigAxeModel") then return end
+	local handle = tool:FindFirstChild("Handle") or tool:FindFirstChildWhichIsA("BasePart")
+	if not handle then return end
+
+	for _, desc in ipairs(tool:GetDescendants()) do
+		if desc:IsA("BasePart") and desc ~= handle then
+			if hiddenBatParts[desc] == nil then
+				hiddenBatParts[desc] = desc.LocalTransparencyModifier
+			end
+			pcall(function() desc.LocalTransparencyModifier = 1 end)
+		elseif desc:IsA("SpecialMesh") and desc.Parent == handle then
+			pcall(function() desc.Scale = Vector3.new(0.15, 0.15, 0.15) end)
+		end
+	end
+
+	local axeModel = Instance.new("Model")
+	axeModel.Name = "BttnbBigAxeModel"
+	axeModel.Parent = tool
+
+	local shaft = Instance.new("Part")
+	shaft.Name = "BigShaft"
+	shaft.Size = Vector3.new(0.32, 6.4, 0.32)
+	shaft.Material = Enum.Material.Metal
+	shaft.Color = Color3.fromRGB(18, 16, 20)
+	shaft.CanCollide = false
+	shaft.Massless = true
+	shaft.Parent = axeModel
+
+	local head = Instance.new("Part")
+	head.Name = "BigHead"
+	head.Size = Vector3.new(0.45, 1.85, 1.55)
+	head.Material = Enum.Material.DiamondPlate
+	head.Color = Color3.fromRGB(42, 38, 46)
+	head.CanCollide = false
+	head.Massless = true
+	head.Parent = axeModel
+
+	local blade = Instance.new("Part")
+	blade.Name = "BigBlade"
+	blade.Size = Vector3.new(0.2, 2.55, 2.35)
+	blade.Material = Enum.Material.Neon
+	blade.Color = getTheme().Accent
+	blade.CanCollide = false
+	blade.Massless = true
+	blade.Parent = axeModel
+
+	local function weld(a, b, cf)
+		local w = Instance.new("Weld")
+		w.Part0 = a
+		w.Part1 = b
+		w.C0 = cf
+		w.Parent = b
+	end
+
+	weld(handle, shaft, CFrame.new(0, 0.65, 0) * CFrame.Angles(math.rad(90), 0, 0))
+	weld(shaft, head, CFrame.new(0, 2.45, 0.55))
+	weld(head, blade, CFrame.new(0, 0, 1.45) * CFrame.Angles(math.rad(10), 0, 0))
+
+	axeModel.PrimaryPart = shaft
+	activeAxeModels[axeModel] = true
+end
+
+local function refreshAxeVisuals()
+	if not State.AxeMod then
+		clearAxeVisuals()
+		return
+	end
+	local char = getChar()
+	if char then
+		for _, c in ipairs(char:GetChildren()) do
+			if c:IsA("Tool") then attachBigAxeToTool(c) end
+		end
+	end
+	local bp = LocalPlayer:FindFirstChildOfClass("Backpack")
+	if bp then
+		for _, item in ipairs(bp:GetChildren()) do
+			if item:IsA("Tool") then attachBigAxeToTool(item) end
+		end
+	end
+end
+
+--// SAFE DROP DOWN
+local function safeDropDown()
+	local hum = getHum()
+	local root = getRoot()
+	if not hum or not root then return false end
+	pcall(function()
+		hum:ChangeState(Enum.HumanoidStateType.Freefall)
+		root.AssemblyLinearVelocity = Vector3.new(root.AssemblyLinearVelocity.X * 0.4, -42, root.AssemblyLinearVelocity.Z * 0.4)
+	end)
+	return true
+end
+
+--// NEAREST PLAYER & STRIKE
+local function getNearestPlayer(maxDist)
+	local root = getRoot()
+	if not root then return nil, nil, math.huge end
+
+	local bestPlr, bestRoot, bestDist = nil, nil, math.huge
+	for _, plr in ipairs(Players:GetPlayers()) do
+		if plr ~= LocalPlayer and plr.Character then
+			local hum = plr.Character:FindFirstChildOfClass("Humanoid")
+			local pRoot = plr.Character:FindFirstChild("HumanoidRootPart") or plr.Character:FindFirstChildWhichIsA("BasePart")
+			if pRoot and (not hum or hum.Health > 0) then
+				local d = (pRoot.Position - root.Position).Magnitude
+				if (not maxDist or d <= maxDist) and d < bestDist then
+					bestDist = d
+					bestPlr = plr
+					bestRoot = pRoot
+				end
+			end
+		end
+	end
+	return bestPlr, bestRoot, bestDist
+end
+
+local function triggerBatStrike(targetRoot, fastSpam)
+	local cooldown = fastSpam and 0.075 or 0.11
+	if os.clock() - lastStrikeTick < cooldown then return end
+	lastStrikeTick = os.clock()
+
+	local char = getChar()
+	local root = getRoot()
+	if not char or not root or not targetRoot then return end
+
+	local tool = ensureBatEquipped() or char:FindFirstChildOfClass("Tool")
+	if State.AxeMod and tool then
+		attachBigAxeToTool(tool)
+	end
+
+	playSfx("chop")
+
+	if tool then
+		pcall(function() tool:Activate() end)
+	end
+
+	if not IS_MOBILE and typeof(mouse1click) == "function" then
+		pcall(mouse1click)
+	end
+end
+
+--// ESP ALL
+local function clearPlayerEsp(plr)
+	local entry = espEntries[plr]
+	if not entry then return end
+	if entry.highlight and entry.highlight.Parent then
+		pcall(function() entry.highlight:Destroy() end)
+	end
+	if entry.billboard and entry.billboard.Parent then
+		pcall(function() entry.billboard:Destroy() end)
+	end
+	espEntries[plr] = nil
+end
+
+local function clearAllEsp()
+	for plr in pairs(espEntries) do
+		clearPlayerEsp(plr)
+	end
+end
+
+local function ensurePlayerEsp(plr)
+	if plr == LocalPlayer then return nil end
+	local char = plr.Character
+	if not char or not char.Parent then
+		clearPlayerEsp(plr)
+		return nil
+	end
+	local headOrRoot = char:FindFirstChild("Head") or char:FindFirstChild("HumanoidRootPart") or char:FindFirstChildWhichIsA("BasePart")
+	if not headOrRoot then return nil end
+
+	local t = getTheme()
+	local entry = espEntries[plr]
+	if not entry or entry.char ~= char then
+		clearPlayerEsp(plr)
+
+		local hl = Instance.new("Highlight")
+		hl.Name = "BttnbEspHighlight"
+		hl.Adornee = char
+		hl.FillColor = t.Accent
+		hl.FillTransparency = 0.65
+		hl.OutlineColor = t.Glow
+		hl.OutlineTransparency = 0.1
+		hl.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+		hl.Parent = char
+
+		local bb = Instance.new("BillboardGui")
+		bb.Name = "BttnbEspTag"
+		bb.Adornee = headOrRoot
+		bb.Size = UDim2.new(0, 112, 0, 22)
+		bb.StudsOffset = Vector3.new(0, 2.4, 0)
+		bb.AlwaysOnTop = true
+		bb.Parent = headOrRoot
+
+		local lbl = Instance.new("TextLabel")
+		lbl.Size = UDim2.new(1, 0, 1, 0)
+		lbl.BackgroundColor3 = Color3.fromRGB(12, 10, 15)
+		lbl.BackgroundTransparency = 0.25
+		lbl.BorderSizePixel = 0
+		lbl.Font = Enum.Font.GothamBold
+		lbl.TextSize = 9
+		lbl.TextColor3 = t.Glow
+		lbl.Text = plr.DisplayName
+		lbl.Parent = bb
+		Instance.new("UICorner", lbl).CornerRadius = UDim.new(0, 5)
+
+		entry = {
+			char = char,
+			root = char:FindFirstChild("HumanoidRootPart") or headOrRoot,
+			highlight = hl,
+			billboard = bb,
+			label = lbl,
+			displayName = plr.DisplayName,
+		}
+		espEntries[plr] = entry
+	else
+		entry.highlight.FillColor = t.Accent
+		entry.highlight.OutlineColor = t.Glow
+		entry.label.TextColor3 = t.Glow
+	end
+
+	return entry
+end
+
+local function refreshEspAll()
+	if not State.EspAll then
+		clearAllEsp()
+		return
+	end
+
+	local myRoot = getRoot()
+	for _, plr in ipairs(Players:GetPlayers()) do
+		if plr ~= LocalPlayer then
+			local entry = ensurePlayerEsp(plr)
+			if entry and entry.label then
+				local distStr = ""
+				local tRoot = entry.root or (entry.char and (entry.char:FindFirstChild("HumanoidRootPart") or entry.char:FindFirstChildWhichIsA("BasePart")))
+				if myRoot and tRoot then
+					distStr = string.format(" • %dm", math.floor((tRoot.Position - myRoot.Position).Magnitude))
+				end
+				entry.label.Text = entry.displayName .. distStr
+			end
+		end
+	end
+
+	for plr in pairs(espEntries) do
+		if plr.Parent ~= Players then
+			clearPlayerEsp(plr)
+		end
+	end
+end
+
+Players.PlayerRemoving:Connect(function(plr)
+	clearPlayerEsp(plr)
+end)
+
+--// ANTI-KILLED + ANTI-RAGDOLL + NO WALK ANIM
+local function breakRagdollConstraints(char)
+	for _, desc in ipairs(char:GetDescendants()) do
+		if desc:IsA("BallSocketConstraint") or desc:IsA("HingeConstraint") then
+			pcall(function()
+				desc.Enabled = false
+				if desc.Name:lower():find("ragdoll") then
+					desc:Destroy()
+				end
+			end)
+		elseif desc:IsA("Motor6D") then
+			pcall(function()
+				if not desc.Active then
+					desc.Active = true
+				end
+			end)
+		end
+	end
+end
+
+local function runGuardsStep(forceAntiRagdoll)
+	if os.clock() - lastGuardTick < 0.05 then return end
+	lastGuardTick = os.clock()
+
+	local char = getChar()
+	local hum = getHum()
+	local root = getRoot()
+	if not char or not hum or hum.Health <= 0 then return end
+
+	if State.AntiKilled then
+		local curHp = hum.Health
+		local maxHp = math.max(hum.MaxHealth, 1)
+		if lastHealth ~= nil and curHp < lastHealth then
+			lowHpAlertUntil = os.clock() + 1.25
+		end
+		if (curHp / maxHp) <= 0.65 then
+			lowHpAlertUntil = os.clock() + 1.25
+		end
+		lastHealth = curHp
+
+		if os.clock() < lowHpAlertUntil then
+			pcall(function()
+				hum.PlatformStand = false
+				hum.Sit = false
+				local st = hum:GetState()
+				if st == Enum.HumanoidStateType.Ragdoll
+					or st == Enum.HumanoidStateType.FallingDown
+					or st == Enum.HumanoidStateType.Physics
+					or st == Enum.HumanoidStateType.Dead
+				then
+					hum:ChangeState(Enum.HumanoidStateType.GettingUp)
+				end
+			end)
+		end
+	else
+		lastHealth = hum.Health
+	end
+
+	if State.AntiRagdoll or forceAntiRagdoll or (State.AntiKilled and os.clock() < lowHpAlertUntil) then
+		pcall(function()
+			if hum.PlatformStand then
+				hum.PlatformStand = false
+			end
+			if hum.Sit then
+				hum.Sit = false
+			end
+			local st = hum:GetState()
+			if st == Enum.HumanoidStateType.Ragdoll
+				or st == Enum.HumanoidStateType.FallingDown
+				or st == Enum.HumanoidStateType.Physics
+			then
+				hum:ChangeState(Enum.HumanoidStateType.GettingUp)
+			end
+		end)
+		breakRagdollConstraints(char)
+		if root and root.AssemblyAngularVelocity.Magnitude > 14 then
+			pcall(function()
+				root.AssemblyAngularVelocity = Vector3.zero
+			end)
+		end
+	end
+
+	if State.NoWalkAnim then
+		local animator = hum:FindFirstChildOfClass("Animator")
+		if animator then
+			for _, tr in ipairs(animator:GetPlayingAnimationTracks()) do
+				local n = (tr.Animation and tr.Animation.Name or ""):lower()
+				if n:find("walk") or n:find("run") or n:find("move") then
+					pcall(function() tr:Stop(0.05) end)
+				end
+			end
+		end
+	end
+end
+
+--// SAFE INF JUMP
+UserInputService.JumpRequest:Connect(function()
+	local antiKillBoost = State.AntiKilled and (os.clock() < lowHpAlertUntil)
+	if not State.InfJumpBypass and not duelTimerHitTwo and not antiKillBoost then return end
+	if os.clock() - lastJumpTick < 0.28 then return end
+
+	local hum = getHum()
+	local root = getRoot()
+	if not hum or not root or hum.Health <= 0 then return end
+
+	local st = hum:GetState()
+	local isAirborne = (st == Enum.HumanoidStateType.Freefall)
+		or (st == Enum.HumanoidStateType.Jumping)
+		or (hum.FloorMaterial == Enum.Material.Air)
+
+	if isAirborne then
+		lastJumpTick = os.clock()
+		pcall(function()
+			root.AssemblyLinearVelocity = Vector3.new(
+				root.AssemblyLinearVelocity.X,
+				33,
+				root.AssemblyLinearVelocity.Z
+			)
+		end)
+	end
+end)
+
+--// FANCY MOBILE GUI
+local ScreenGui = Instance.new("ScreenGui")
+ScreenGui.Name = "BttnbCrazyooStealthHub"
+ScreenGui.ResetOnSpawn = false
+ScreenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+ScreenGui.Parent = UiParent
+
+local styledObjects = {}
+local function registerStyle(obj, role, radius, thickness)
+	local st = Instance.new("UIStroke")
+	st.Thickness = thickness or 1.3
+	st.Parent = obj
+	if radius then
+		Instance.new("UICorner", obj).CornerRadius = UDim.new(0, radius)
+	end
+	table.insert(styledObjects, { obj = obj, stroke = st, role = role })
+	return st
+end
+
+local applyThemeToUi
+
+local function clampFrameToScreen(frame)
+	local cam = Workspace.CurrentCamera
+	if not cam then return end
+	local vp = cam.ViewportSize
+	local size = frame.AbsoluteSize
+	local pos = frame.AbsolutePosition
+	local maxX = math.max(4, vp.X - size.X - 4)
+	local maxY = math.max(4, vp.Y - size.Y - 4)
+	local clampedX = math.clamp(pos.X, 4, maxX)
+	local clampedY = math.clamp(pos.Y, 4, maxY)
+	if math.abs(clampedX - pos.X) > 1 or math.abs(clampedY - pos.Y) > 1 then
+		frame.Position = UDim2.new(0, clampedX, 0, clampedY)
+	end
+end
+
+local function attachDragHandle(handle, targetFrame, lockCheck)
+	local activeInput = nil
+	local startPos = nil
+	local startFramePos = nil
+
+	handle.InputBegan:Connect(function(input)
+		if lockCheck and lockCheck() then return end
+		if activeInput == nil and (input.UserInputType == Enum.UserInputType.Touch or input.UserInputType.MouseButton1) then
+			activeInput = input
+			startPos = input.Position
+			startFramePos = targetFrame.Position
+		end
+	end)
+
+	UserInputService.InputChanged:Connect(function(input)
+		if activeInput and input == activeInput then
+			if input.UserInputType == Enum.UserInputType.Touch or input.UserInputType.MouseMovement then
+				local delta = input.Position - startPos
+				targetFrame.Position = UDim2.new(
+					startFramePos.X.Scale,
+					startFramePos.X.Offset + delta.X,
+					startFramePos.Y.Scale,
+					startFramePos.Y.Offset + delta.Y
+				)
+				clampFrameToScreen(targetFrame)
+			end
+		end
+	end)
+
+	UserInputService.InputEnded:Connect(function(input)
+		if activeInput and input == activeInput then
+			activeInput = nil
+			clampFrameToScreen(targetFrame)
+		end
+	end)
+end
+
+-- Ordered Side Dock with dedicated DRAG handle at top
+local SideDock = Instance.new("Frame")
+SideDock.Name = "SideDock"
+SideDock.Size = UDim2.new(0, 82, 0, 326)
+SideDock.Position = UDim2.new(1, -92, 0.5, -163)
+SideDock.Active = true
+SideDock.Parent = ScreenGui
+registerStyle(SideDock, "dock", 11, 1.5)
+
+local SideDragBar = Instance.new("TextButton")
+SideDragBar.Name = "SideDragBar"
+SideDragBar.LayoutOrder = 0
+SideDragBar.Size = UDim2.new(0, 70, 0, 20)
+SideDragBar.Font = Enum.Font.GothamBlack
+SideDragBar.TextSize = 8
+SideDragBar.Text = "≡ DRAG"
+SideDragBar.AutoButtonColor = false
+SideDragBar.Parent = SideDock
+registerStyle(SideDragBar, "dragBar", 6, 1)
+attachDragHandle(SideDragBar, SideDock, function() return State.LockUi end)
+
+local sideList = Instance.new("UIListLayout")
+sideList.SortOrder = Enum.SortOrder.LayoutOrder
+sideList.Padding = UDim.new(0, 4)
+sideList.HorizontalAlignment = Enum.HorizontalAlignment.Center
+sideList.VerticalAlignment = Enum.VerticalAlignment.Center
+sideList.Parent = SideDock
+
+local sideUpdaters = {}
+local function syncSideButtons()
+	for _, fn in ipairs(sideUpdaters) do
+		fn()
+	end
+end
+
+local function addSideButton(orderIdx, label, isActionOnly, getState, onClick)
+	local btn = Instance.new("TextButton")
+	btn.LayoutOrder = orderIdx
+	btn.Size = UDim2.new(0, 70, 0, 43)
+	btn.Font = Enum.Font.GothamBold
+	btn.TextSize = 8
+	btn.TextWrapped = true
+	btn.Parent = SideDock
+	local st = registerStyle(btn, "sideBtn", 8, 1.15)
+
+	local function update()
+		local t = getTheme()
+		local active = getState and getState() or false
+		btn:SetAttribute("SideActive", active)
+		if active then
+			btn.BackgroundColor3 = t.Accent
+			btn.TextColor3 = t.Text
+			st.Color = t.Glow
+			btn.Text = label .. "\n[ON]"
+		else
+			btn.BackgroundColor3 = t.Card
+			btn.TextColor3 = t.Muted
+			st.Color = t.AccentDark
+			btn.Text = isActionOnly and (label .. "\n[GO]") or (label .. "\n[OFF]")
+		end
+	end
+
+	table.insert(sideUpdaters, update)
+	update()
+
+	btn.MouseButton1Click:Connect(function()
+		playSfx("ui")
+		onClick()
+		syncSideButtons()
+	end)
+end
+
+-- Main Hub Window
+local HubWin = Instance.new("Frame")
+HubWin.Name = "HubWin"
+HubWin.Size = UDim2.new(0, 232, 0, 312)
+HubWin.Position = UDim2.new(0, 12, 0, 14)
+HubWin.Active = true
+HubWin.Parent = ScreenGui
+registerStyle(HubWin, "window", 12, 1.6)
+
+local ReopenBtn = Instance.new("TextButton")
+ReopenBtn.Name = "ReopenBtn"
+ReopenBtn.Size = UDim2.new(0, 128, 0, 30)
+ReopenBtn.Position = UDim2.new(0, 12, 0, 14)
+ReopenBtn.Visible = false
+ReopenBtn.Font = Enum.Font.GothamBlack
+ReopenBtn.TextSize = 9
+ReopenBtn.Text = "BTTNB HUB"
+ReopenBtn.Parent = ScreenGui
+registerStyle(ReopenBtn, "pill", 9, 1.4)
+attachDragHandle(ReopenBtn, ReopenBtn, function() return State.LockUi end)
+
+local TopBar = Instance.new("Frame")
+TopBar.Size = UDim2.new(1, 0, 0, 36)
+TopBar.BorderSizePixel = 0
+TopBar.Parent = HubWin
+Instance.new("UICorner", TopBar).CornerRadius = UDim.new(0, 12)
+attachDragHandle(TopBar, HubWin, function() return State.LockUi end)
+
+local TitleLbl = Instance.new("TextLabel")
+TitleLbl.Size = UDim2.new(1, -38, 0, 16)
+TitleLbl.Position = UDim2.new(0, 10, 0, 3)
+TitleLbl.BackgroundTransparency = 1
+TitleLbl.Font = Enum.Font.GothamBlack
+TitleLbl.TextSize = 10
+TitleLbl.TextXAlignment = Enum.TextXAlignment.Left
+TitleLbl.Text = "BTTNB • " .. string.upper(LocalPlayer.Name)
+TitleLbl.Parent = TopBar
+
+local HudStatsLbl = Instance.new("TextLabel")
+HudStatsLbl.Size = UDim2.new(1, -38, 0, 14)
+HudStatsLbl.Position = UDim2.new(0, 10, 0, 18)
+HudStatsLbl.BackgroundTransparency = 1
+HudStatsLbl.Font = Enum.Font.GothamBold
+HudStatsLbl.TextSize = 8
+HudStatsLbl.TextXAlignment = Enum.TextXAlignment.Left
+HudStatsLbl.Text = "SPD 0 • 250 FPS"
+HudStatsLbl.Parent = TopBar
+
+local MinBtn = Instance.new("TextButton")
+MinBtn.Size = UDim2.new(0, 22, 0, 22)
+MinBtn.Position = UDim2.new(1, -28, 0, 7)
+MinBtn.Font = Enum.Font.GothamBold
+MinBtn.TextSize = 11
+MinBtn.Text = "—"
+MinBtn.Parent = TopBar
+registerStyle(MinBtn, "minBtn", 6, 1)
+
+local ListScroll = Instance.new("ScrollingFrame")
+ListScroll.Size = UDim2.new(1, -12, 1, -76)
+ListScroll.Position = UDim2.new(0, 6, 0, 42)
+ListScroll.BackgroundTransparency = 1
+ListScroll.ScrollBarThickness = 3
+ListScroll.CanvasSize = UDim2.new(0, 0, 0, 0)
+ListScroll.Parent = HubWin
+
+local rowLayout = Instance.new("UIListLayout")
+rowLayout.SortOrder = Enum.SortOrder.LayoutOrder
+rowLayout.Padding = UDim.new(0, 4)
+rowLayout.FillDirection = Enum.FillDirection.Vertical
+rowLayout.Parent = ListScroll
+
+rowLayout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
+	ListScroll.CanvasSize = UDim2.new(0, 0, 0, rowLayout.AbsoluteContentSize.Y + 8)
+end)
+
+local NavBar = Instance.new("Frame")
+NavBar.Size = UDim2.new(1, -12, 0, 24)
+NavBar.Position = UDim2.new(0, 6, 1, -28)
+NavBar.Parent = HubWin
+registerStyle(NavBar, "nav", 8, 1)
+
+local navLayout = Instance.new("UIListLayout")
+navLayout.SortOrder = Enum.SortOrder.LayoutOrder
+navLayout.Padding = UDim.new(0, 3)
+navLayout.FillDirection = Enum.FillDirection.Horizontal
+navLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+navLayout.VerticalAlignment = Enum.VerticalAlignment.Center
+navLayout.Parent = NavBar
+
+local navBtns = {}
+local renderTab
+local nextRowOrder = 0
+
+local function claimRowOrder()
+	nextRowOrder += 1
+	return nextRowOrder
+end
+
+local function selectTab(name)
+	State.Tab = name
+	for k, b in pairs(navBtns) do
+		b:SetAttribute("TabActive", k == name)
+	end
+	if renderTab then
+		renderTab()
+	end
+	if applyThemeToUi then
+		applyThemeToUi()
+	end
+end
+
+for idx, tabName in ipairs({ "MAIN", "COMBAT", "VISUAL" }) do
+	local b = Instance.new("TextButton")
+	b.LayoutOrder = idx
+	b.Size = UDim2.new(0, 68, 0, 18)
+	b.Font = Enum.Font.GothamBold
+	b.TextSize = 8
+	b.Text = tabName
+	b.Parent = NavBar
+	registerStyle(b, "navBtn", 5, 1)
+	navBtns[tabName] = b
+	b.MouseButton1Click:Connect(function()
+		playSfx("ui")
+		selectTab(tabName)
+	end)
+end
+
+local function clearList()
+	nextRowOrder = 0
+	for _, child in ipairs(ListScroll:GetChildren()) do
+		if not child:IsA("UIListLayout") then
+			child:Destroy()
+		end
+	end
+end
+
+local function addActionButton(label, onPress)
+	local btn = Instance.new("TextButton")
+	btn.LayoutOrder = claimRowOrder()
+	btn.Size = UDim2.new(1, 0, 0, 28)
+	btn.Font = Enum.Font.GothamBold
+	btn.TextSize = 9
+	btn.Text = label
+	btn.Parent = ListScroll
+	registerStyle(btn, "actionBtn", 7, 1.15)
+	btn.MouseButton1Click:Connect(function()
+		playSfx("ui")
+		local statusText = onPress()
+		if type(statusText) == "string" and statusText ~= "" then
+			btn.Text = label .. " • " .. statusText
+			task.delay(1.4, function()
+				if btn and btn.Parent then
+					btn.Text = label
+				end
+			end)
+		end
+	end)
+	return btn
+end
+
+local function addToggle(label, getter, setter, lockedAlwaysOn)
+	local btn = Instance.new("TextButton")
+	btn.LayoutOrder = claimRowOrder()
+	btn.Size = UDim2.new(1, 0, 0, 28)
+	btn.Font = Enum.Font.GothamBold
+	btn.TextSize = 9
+	btn.Parent = ListScroll
+	local st = registerStyle(btn, "toggle", 7, 1.15)
+
+	local function refresh()
+		local t = getTheme()
+		local on = lockedAlwaysOn and true or getter()
+		btn:SetAttribute("ToggleOn", on)
+		btn.BackgroundColor3 = on and t.AccentDark or t.Card
+		btn.TextColor3 = on and t.Text or t.Muted
+		st.Color = on and t.Accent or t.AccentDark
+		btn.Text = lockedAlwaysOn and string.format("%s : [ALWAYS ON]", label) or string.format("%s : [%s]", label, on and "ON" or "OFF")
+	end
+
+	refresh()
+	btn.MouseButton1Click:Connect(function()
+		playSfx("ui")
+		if lockedAlwaysOn then
+			setter(true)
+		else
+			setter(not getter())
+		end
+		refresh()
+		syncSideButtons()
+	end)
+end
+
+local function addStepper(label, step, minVal, maxVal, getter, setter)
+	local row = Instance.new("Frame")
+	row.LayoutOrder = claimRowOrder()
+	row.Size = UDim2.new(1, 0, 0, 28)
+	row.Parent = ListScroll
+	registerStyle(row, "row", 7, 1.15)
+
+	local lbl = Instance.new("TextLabel")
+	lbl.Size = UDim2.new(0.54, -6, 1, 0)
+	lbl.Position = UDim2.new(0, 8, 0, 0)
+	lbl.BackgroundTransparency = 1
+	lbl.Font = Enum.Font.GothamBold
+	lbl.TextSize = 9
+	lbl.TextXAlignment = Enum.TextXAlignment.Left
+	lbl.Text = label
+	lbl.Parent = row
+
+	local minus = Instance.new("TextButton")
+	minus.Size = UDim2.new(0, 20, 0, 20)
+	minus.Position = UDim2.new(1, -74, 0.5, -10)
+	minus.Font = Enum.Font.GothamBlack
+	minus.TextSize = 10
+	minus.Text = "-"
+	minus.Parent = row
+	registerStyle(minus, "stepBtn", 5, 1)
+
+	local valLbl = Instance.new("TextLabel")
+	valLbl.Size = UDim2.new(0, 30, 0, 20)
+	valLbl.Position = UDim2.new(1, -52, 0.5, -10)
+	valLbl.BackgroundTransparency = 1
+	valLbl.Font = Enum.Font.GothamBold
+	valLbl.TextSize = 8
+	valLbl.Text = tostring(getter())
+	valLbl.Parent = row
+
+	local plus = Instance.new("TextButton")
+	plus.Size = UDim2.new(0, 20, 0, 20)
+	plus.Position = UDim2.new(1, -21, 0.5, -10)
+	plus.Font = Enum.Font.GothamBlack
+	plus.TextSize = 10
+	plus.Text = "+"
+	plus.Parent = row
+	registerStyle(plus, "stepBtn", 5, 1)
+
+	local function bump(delta)
+		playSfx("ui")
+		local nextV = math.clamp(getter() + delta, minVal, maxVal)
+		setter(nextV)
+		valLbl.Text = tostring(nextV)
+	end
+
+	minus.MouseButton1Click:Connect(function() bump(-step) end)
+	plus.MouseButton1Click:Connect(function() bump(step) end)
+end
+
+local function addCycleRow(label, options, getter, setter)
+	local row = Instance.new("Frame")
+	row.LayoutOrder = claimRowOrder()
+	row.Size = UDim2.new(1, 0, 0, 28)
+	row.Parent = ListScroll
+	registerStyle(row, "row", 7, 1.15)
+
+	local lbl = Instance.new("TextLabel")
+	lbl.Size = UDim2.new(0.45, -6, 1, 0)
+	lbl.Position = UDim2.new(0, 8, 0, 0)
+	lbl.BackgroundTransparency = 1
+	lbl.Font = Enum.Font.GothamBold
+	lbl.TextSize = 9
+	lbl.TextXAlignment = Enum.TextXAlignment.Left
+	lbl.Text = label
+	lbl.Parent = row
+
+	local prevB = Instance.new("TextButton")
+	prevB.Size = UDim2.new(0, 18, 0, 20)
+	prevB.Position = UDim2.new(1, -98, 0.5, -10)
+	prevB.Font = Enum.Font.GothamBlack
+	prevB.TextSize = 10
+	prevB.Text = "<"
+	prevB.Parent = row
+	registerStyle(prevB, "stepBtn", 5, 1)
+
+	local curL = Instance.new("TextLabel")
+	curL.Size = UDim2.new(0, 56, 0, 20)
+	curL.Position = UDim2.new(1, -78, 0.5, -10)
+	curL.BackgroundTransparency = 1
+	curL.Font = Enum.Font.GothamBold
+	curL.TextSize = 8
+	curL.Text = tostring(getter())
+	curL.Parent = row
+
+	local nextB = Instance.new("TextButton")
+	nextB.Size = UDim2.new(0, 18, 0, 20)
+	nextB.Position = UDim2.new(1, -20, 0.5, -10)
+	nextB.Font = Enum.Font.GothamBlack
+	nextB.TextSize = 10
+	nextB.Text = ">"
+	nextB.Parent = row
+	registerStyle(nextB, "stepBtn", 5, 1)
+
+	local function stepOption(dir)
+		playSfx("ui")
+		local idx = 1
+		for i, v in ipairs(options) do
+			if v == getter() then idx = i break end
+		end
+		local nextIdx = ((idx - 1 + dir) % #options) + 1
+		setter(options[nextIdx])
+		curL.Text = tostring(options[nextIdx])
+	end
+
+	prevB.MouseButton1Click:Connect(function() stepOption(-1) end)
+	nextB.MouseButton1Click:Connect(function() stepOption(1) end)
+end
+
+applyThemeToUi = function()
+	local t = getTheme()
+	HubWin.BackgroundColor3 = t.Bg
+	SideDock.BackgroundColor3 = t.Bg
+	SideDragBar.BackgroundColor3 = t.Header
+	SideDragBar.TextColor3 = t.Glow
+	ReopenBtn.BackgroundColor3 = t.Bg
+	ReopenBtn.TextColor3 = t.Glow
+	TopBar.BackgroundColor3 = t.Header
+	TitleLbl.TextColor3 = t.Glow
+	HudStatsLbl.TextColor3 = t.Muted
+	MinBtn.BackgroundColor3 = t.Accent
+	MinBtn.TextColor3 = t.Text
+	NavBar.BackgroundColor3 = t.Card
+	ListScroll.ScrollBarImageColor3 = t.Accent
+
+	for _, item in ipairs(styledObjects) do
+		local obj = item.obj
+		local st = item.stroke
+		local role = item.role
+		if obj and obj.Parent then
+			if role == "window" or role == "dock" or role == "pill" then
+				st.Color = t.Accent
+			elseif role == "dragBar" then
+				st.Color = t.AccentDark
+			elseif role == "minBtn" then
+				st.Color = t.Glow
+			elseif role == "nav" then
+				st.Color = t.AccentDark
+			elseif role == "navBtn" then
+				local active = obj:GetAttribute("TabActive") == true
+				obj.BackgroundColor3 = active and t.Accent or t.Card
+				obj.TextColor3 = active and t.Text or t.Muted
+				st.Color = t.AccentDark
+			elseif role == "sideBtn" then
+				local active = obj:GetAttribute("SideActive") == true
+				obj.BackgroundColor3 = active and t.Accent or t.Card
+				obj.TextColor3 = active and t.Text or t.Muted
+				st.Color = active and t.Glow or t.AccentDark
+			elseif role == "toggle" then
+				local on = obj:GetAttribute("ToggleOn") == true
+				obj.BackgroundColor3 = on and t.AccentDark or t.Card
+				obj.TextColor3 = on and t.Text or t.Muted
+				st.Color = on and t.Accent or t.AccentDark
+			elseif role == "actionBtn" then
+				obj.BackgroundColor3 = t.Card
+				obj.TextColor3 = t.Glow
+				st.Color = t.Accent
+			elseif role == "row" then
+				obj.BackgroundColor3 = t.Card
+				st.Color = t.AccentDark
+				for _, child in ipairs(obj:GetChildren()) do
+					if child:IsA("TextLabel") then
+						child.TextColor3 = t.Text
+					end
+				end
+			elseif role == "stepBtn" then
+				obj.BackgroundColor3 = t.Bg
+				obj.TextColor3 = t.Glow
+				st.Color = t.AccentDark
+			end
+		end
+	end
+
+	for _, model in pairs(activeAxeModels) do
+		local blade = model and model:FindFirstChild("BigBlade")
+		if blade and blade:IsA("BasePart") then
+			blade.Color = t.Accent
+		end
+	end
+
+	refreshGuestTag()
+	refreshEspAll()
+end
+
+local function applyAllLoadedState()
+	State.AntiDropBrainrot = true
+	syncSideButtons()
+	applyThemeToUi()
+	refreshAxeVisuals()
+	refreshEspAll()
+	if not State.AutoStealHold then
+		releaseAllHeldPrompts()
+	end
+	if renderTab then
+		renderTab()
+		applyThemeToUi()
+	end
+end
+
+local function toggleBatAimbot(v)
+	State.BatAimbot = v
+	syncSideButtons()
+	local hum = getHum()
+	local root = getRoot()
+	if not v then
+		if hum and root then
+			pcall(function() hum:MoveTo(root.Position) end)
+		end
+		TitleLbl.Text = "BTTNB • " .. string.upper(LocalPlayer.Name)
+	else
+		local eq = ensureBatEquipped()
+		if State.AxeMod and eq then attachBigAxeToTool(eq) end
+		playSfx("swing")
+		TitleLbl.Text = "FAST AIMBOT ON"
+	end
+end
+
+local function toggleSpamBestDuels(v)
+	State.SpamBestDuels = v
+	syncSideButtons()
+	if v then
+		local eq = ensureBatEquipped()
+		if State.AxeMod and eq then attachBigAxeToTool(eq) end
+		playSfx("swing")
+		TitleLbl.Text = "DUEL SPAM ON"
+	elseif not State.BatAimbot then
+		TitleLbl.Text = "BTTNB • " .. string.upper(LocalPlayer.Name)
+	end
+end
+
+--// ORDERED SIDE BUTTONS (1..6)
+addSideButton(1, "BAT AIMBOT", false, function() return State.BatAimbot end, function()
+	toggleBatAimbot(not State.BatAimbot)
+end)
+
+addSideButton(2, "HOLD STEAL", false, function() return State.AutoStealHold end, function()
+	State.AutoStealHold = not State.AutoStealHold
+	if not State.AutoStealHold then releaseAllHeldPrompts() end
+end)
+
+addSideButton(3, "DUEL SPAM", false, function() return State.SpamBestDuels end, function()
+	toggleSpamBestDuels(not State.SpamBestDuels)
+end)
+
+addSideButton(4, "CARRY SPD", false, function() return State.CarrySpdBtn end, function()
+	State.CarrySpdBtn = not State.CarrySpdBtn
+end)
+
+addSideButton(5, "LAGGER", false, function() return State.LaggerMode end, function()
+	State.LaggerMode = not State.LaggerMode
+end)
+
+addSideButton(6, "DROP DOWN", true, function() return false end, function()
+	if safeDropDown() then
+		TitleLbl.Text = "DROP DOWN"
+	end
+end)
+
+--// ORDERED TABS
+renderTab = function()
+	clearList()
+	local t = State.Tab
+
+	if t == "MAIN" then
+		addToggle("Anti-Drop Brainrot", function() return true end, function() State.AntiDropBrainrot = true end, true)
+		addStepper("Walk Speed", 2, 16, 48, function() return State.NormalSpeed end, function(v) State.NormalSpeed = v end)
+		addStepper("Carry Speed", 2, 10, 42, function() return State.CarrySpeed end, function(v) State.CarrySpeed = v end)
+		addToggle("Auto Carry Spd", function() return State.AutoCarrySpeed end, function(v) State.AutoCarrySpeed = v end)
+		addToggle("Carry Spd Force", function() return State.CarrySpdBtn end, function(v) State.CarrySpdBtn = v end)
+		addToggle("Auto Steal Hold", function() return State.AutoStealHold end, function(v)
+			State.AutoStealHold = v
+			if not v then releaseAllHeldPrompts() end
+		end)
+		addToggle("Duel 2s Guard", function() return State.Duel2sGuard end, function(v) State.Duel2sGuard = v end)
+		addStepper("Duel Esc Speed", 2, 24, 54, function() return State.DuelEscapeSpeed end, function(v) State.DuelEscapeSpeed = v end)
+		addToggle("Inf Jump (Safe)", function() return State.InfJumpBypass end, function(v) State.InfJumpBypass = v end)
+		addToggle("Lagger Mode", function() return State.LaggerMode end, function(v) State.LaggerMode = v end)
+		addStepper("Lagger Speed", 2, 4, 30, function() return State.LaggerSpeed end, function(v) State.LaggerSpeed = v end)
+
+	elseif t == "COMBAT" then
+		addToggle("Spam Best Duels", function() return State.SpamBestDuels end, function(v) toggleSpamBestDuels(v) end)
+		addToggle("Anti-Killed", function() return State.AntiKilled end, function(v) State.AntiKilled = v end)
+		addToggle("Fast Bat Aimbot", function() return State.BatAimbot end, function(v) toggleBatAimbot(v) end)
+		addStepper("Aimbot Speed", 2, 24, 62, function() return State.AimbotSpeed end, function(v) State.AimbotSpeed = v end)
+		addStepper("Aimbot Range", 5, 25, 180, function() return State.AimbotRange end, function(v) State.AimbotRange = v end)
+		addToggle("Anti Ragdoll (Strong)", function() return State.AntiRagdoll end, function(v) State.AntiRagdoll = v end)
+		addToggle("Stealth Anti-Kick", function() return State.StealthAntiKick end, function(v) State.StealthAntiKick = v end)
+		addToggle("No Walk Anim", function() return State.NoWalkAnim end, function(v) State.NoWalkAnim = v end)
+		addToggle("Big Axe + Sound", function() return State.AxeMod end, function(v) State.AxeMod = v; refreshAxeVisuals() end)
+
+	elseif t == "VISUAL" then
+		addCycleRow("GUI Color", ThemeOrder, function() return State.GuiTheme end, function(v)
+			State.GuiTheme = v
+			applyThemeToUi()
+		end)
+		addToggle("ESP All", function() return State.EspAll end, function(v) State.EspAll = v; refreshEspAll() end)
+		addToggle("Lock UI", function() return State.LockUi end, function(v) State.LockUi = v end)
+		addActionButton("Save Settings", function()
+			local _, msg = saveSettings()
+			return msg
+		end)
+		addActionButton("Load Settings", function()
+			local _, msg = loadSettings()
+			applyAllLoadedState()
+			return msg
+		end)
+		addActionButton("Reset Defaults", function()
+			local _, msg = resetSettings()
+			applyAllLoadedState()
+			return msg
+		end)
+	end
+end
+
+--// MINIMIZE / REOPEN
+local function setOpen(open)
+	State.Open = open
+	HubWin.Visible = open
+	ReopenBtn.Visible = not open
+end
+
+MinBtn.MouseButton1Click:Connect(function()
+	playSfx("ui")
+	setOpen(false)
+end)
+
+ReopenBtn.MouseButton1Click:Connect(function()
+	playSfx("ui")
+	setOpen(true)
+end)
+
+--// CHARACTER & BACKPACK HOOKS
+local function hookBackpack(bp)
+	if not bp then return end
+	for _, item in ipairs(bp:GetChildren()) do
+		if item:IsA("Tool") then
+			trackBrainrotTool(item)
+		end
+	end
+	bp.ChildAdded:Connect(function(item)
+		if item:IsA("Tool") then
+			trackBrainrotTool(item)
+		end
+	end)
+end
+
+local function hookCharacter(char)
+	if not char then return end
+	guestTagGui = nil
+	lastHealth = nil
+	lowHpAlertUntil = 0
+	releaseAllHeldPrompts()
+	refreshGuestTag()
+	if State.AntiRagdoll then
+		breakRagdollConstraints(char)
+	end
+	char.ChildAdded:Connect(function(child)
+		if child:IsA("Tool") then
+			trackBrainrotTool(child)
+			if State.AxeMod then
+				task.wait(0.04)
+				attachBigAxeToTool(child)
+			end
+		elseif child:IsA("BasePart") and (child.Name == "Head" or child.Name == "HumanoidRootPart") then
+			refreshGuestTag()
+		elseif State.AntiRagdoll and (child:IsA("BallSocketConstraint") or child:IsA("HingeConstraint")) then
+			pcall(function() child.Enabled = false end)
+		end
+	end)
+	for _, c in ipairs(char:GetChildren()) do
+		if c:IsA("Tool") then
+			trackBrainrotTool(c)
+			if State.AxeMod then
+				attachBigAxeToTool(c)
+			end
+		end
+	end
+end
+
+hookBackpack(LocalPlayer:FindFirstChildOfClass("Backpack"))
+LocalPlayer.ChildAdded:Connect(function(child)
+	if child:IsA("Backpack") then
+		hookBackpack(child)
+	end
+end)
+
+if LocalPlayer.Character then
+	hookCharacter(LocalPlayer.Character)
+end
+
+LocalPlayer.CharacterAdded:Connect(function(char)
+	hookCharacter(char)
+	task.wait(0.2)
+	refreshGuestTag()
+	if State.AxeMod then refreshAxeVisuals() end
+end)
+
+--// MAIN LOOP
+RunService.Heartbeat:Connect(function(dt)
+	State.AntiDropBrainrot = true
+	enforceAntiDropBrainrot()
+
+	local duelAtTwo = scanDuelTimerAtTwo()
+	runGuardsStep(duelAtTwo)
+	runAutoStealHoldStep()
+
+	if os.clock() - lastEspTick >= 0.2 then
+		lastEspTick = os.clock()
+		refreshEspAll()
+		refreshGuestTag()
+	end
+
+	local hum = getHum()
+	local root = getRoot()
+
+	if os.clock() - lastHudTick >= 0.2 then
+		lastHudTick = os.clock()
+		local rawFps = math.floor(1 / math.max(dt, 1 / 250))
+		local displayFps = math.clamp(rawFps, 1, 250)
+		local curSpeed = 0
+		if root then
+			curSpeed = math.floor(Vector3.new(root.AssemblyLinearVelocity.X, 0, root.AssemblyLinearVelocity.Z).Magnitude)
+		end
+		local tags = ""
+		if duelAtTwo then tags = tags .. " • 2S ESC" end
+		if State.AntiKilled and os.clock() < lowHpAlertUntil then tags = tags .. " • ANTIKILL" end
+		HudStatsLbl.Text = string.format("SPD %d • %d/250 FPS%s", curSpeed, displayFps, tags)
+	end
+
+	if not hum or not root or hum.Health <= 0 then return end
+
+	local carrying = isCarryingBrainrot()
+	local targetSpeed = State.NormalSpeed
+	local antiKillActive = State.AntiKilled and (os.clock() < lowHpAlertUntil)
+
+	if State.CarrySpdBtn or (State.AutoCarrySpeed and carrying) then
+		targetSpeed = State.CarrySpeed
+	end
+
+	if not duelAtTwo and not antiKillActive then
+		if State.LaggerCarry and (carrying or State.CarrySpdBtn) then
+			targetSpeed = math.min(targetSpeed, State.LaggerCarrySpeed)
+		elseif State.LaggerMode then
+			targetSpeed = math.min(targetSpeed, State.LaggerSpeed)
+		end
+	else
+		targetSpeed = math.max(targetSpeed, State.DuelEscapeSpeed)
+	end
+
+	if State.BatAimbot or State.SpamBestDuels then
+		targetSpeed = math.max(targetSpeed, State.AimbotSpeed)
+	end
+
+	local maxSafeSpeed = State.StealthAntiKick and ((State.BatAimbot or State.SpamBestDuels or duelAtTwo or antiKillActive) and 54 or 36) or 62
+	pcall(function()
+		hum.WalkSpeed = math.clamp(targetSpeed, 4, maxSafeSpeed)
+	end)
+
+	-- Spam Best Duels / Bat Aimbot via Humanoid:MoveTo (zero BodyMovers / CFrame teleports)
+	if State.SpamBestDuels or State.BatAimbot then
+		ensureBatEquipped()
+		local range = State.SpamBestDuels and math.max(State.AimbotRange, 140) or State.AimbotRange
+		local nearestPlr, nearestRoot, dist = getNearestPlayer(range)
+		if nearestPlr and nearestRoot then
+			if dist > 5.2 then
+				if os.clock() - lastMoveToTick >= 0.04 then
+					lastMoveToTick = os.clock()
+					local leadPos = nearestRoot.Position + Vector3.new(nearestRoot.AssemblyLinearVelocity.X * 0.09, 0, nearestRoot.AssemblyLinearVelocity.Z * 0.09)
+					pcall(function()
+						hum:MoveTo(leadPos)
+					end)
+				end
+			else
+				pcall(function()
+					hum:MoveTo(nearestRoot.Position)
+				end)
+				triggerBatStrike(nearestRoot, State.SpamBestDuels)
+			end
+			local prefix = State.SpamBestDuels and "SPAM" or "AIM"
+			TitleLbl.Text = string.format("%s : %s (%d)", prefix, nearestPlr.DisplayName, math.floor(dist))
+		elseif not State.SpamBestDuels then
+			TitleLbl.Text = "BTTNB • " .. string.upper(LocalPlayer.Name)
+		end
+	end
+end)
+
+loadSettings()
+selectTab("MAIN")
+applyThemeToUi()
+refreshAxeVisuals()
